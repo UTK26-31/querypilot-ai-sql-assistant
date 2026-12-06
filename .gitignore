@@ -1,0 +1,30 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+
+# Virtual environments
+venv/
+venv311/
+.env/
+.venv/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Allow example environment template
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+.pytest_cache/
+.coverage
+
+# Operating system
+.DS_Store
+Thumbs.db

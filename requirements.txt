@@ -1,0 +1,9 @@
+uvicorn
+sqlalchemy
+FastAPI
+pydantic
+python-jose
+python-dotenv
+psycopg2-binary
+sqlglot
+openai
