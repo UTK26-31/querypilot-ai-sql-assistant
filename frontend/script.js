@@ -1,11 +1,18 @@
 
-const API_URL = "http://127.0.0.1:8000";
+// ==========================================
+// QUERY PILOT - FRONTEND JAVASCRIPT
+// ==========================================
+
+// Frontend and backend are hosted on the same Render service.
+// Use relative URLs instead of localhost.
+const API_URL = "";
 
 let totalQueries = 0;
 let latestSQL = "";
 
-
-// GET ELEMENTS
+// ==========================================
+// GET HTML ELEMENTS
+// ==========================================
 
 const questionInput = document.getElementById("question-input");
 const askButton = document.getElementById("ask-button");
@@ -13,64 +20,101 @@ const buttonText = document.getElementById("button-text");
 
 const loading = document.getElementById("loading");
 const errorBox = document.getElementById("error-box");
-
 const resultsSection = document.getElementById("results-section");
 
-
+// ==========================================
 // SET EXAMPLE QUESTION
+// ==========================================
 
 function setQuestion(question) {
     questionInput.value = question;
     questionInput.focus();
 }
 
-
+// ==========================================
 // SHOW ERROR
+// ==========================================
 
 function showError(message) {
     errorBox.textContent = message;
     errorBox.classList.remove("hidden");
 }
 
-
+// ==========================================
 // HIDE ERROR
+// ==========================================
 
 function hideError() {
     errorBox.classList.add("hidden");
     errorBox.textContent = "";
 }
 
+// ==========================================
+// API RESPONSE HANDLER
+// ==========================================
 
+async function handleResponse(response) {
+    const contentType = response.headers.get("content-type") || "";
+
+    let data;
+
+    if (contentType.includes("application/json")) {
+        data = await response.json();
+    } else {
+        const text = await response.text();
+        data = { detail: text || "Unexpected server response." };
+    }
+
+    if (!response.ok) {
+        const message =
+            typeof data.detail === "string"
+                ? data.detail
+                : JSON.stringify(data.detail || data);
+
+        throw new Error(message || `Request failed: ${response.status}`);
+    }
+
+    return data;
+}
+
+// ==========================================
 // CHECK BACKEND CONNECTION
+// ==========================================
 
 async function checkConnection() {
-
     const status = document.getElementById("connection-status");
     const dot = document.querySelector(".status-dot");
 
     try {
-        const response = await fetch(`${API_URL}/health`);
+        const response = await fetch("/health");
+        await handleResponse(response);
 
-        if (!response.ok) {
-            throw new Error("Backend unavailable");
+        if (status) {
+            status.textContent = "Backend Connected";
         }
 
-        status.textContent = "Backend Connected";
-        dot.classList.add("online");
+        if (dot) {
+            dot.classList.add("online");
+        }
 
     } catch (error) {
+        if (status) {
+            status.textContent = "Backend Offline";
+        }
 
-        status.textContent = "Backend Offline";
-        dot.classList.remove("online");
+        if (dot) {
+            dot.classList.remove("online");
+        }
 
+        console.error("Backend connection error:", error);
     }
 }
 
-
+// ==========================================
 // ASK AI
+// ==========================================
 
 async function askAI() {
-
     const question = questionInput.value.trim();
 
     if (!question) {
@@ -87,113 +131,79 @@ async function askAI() {
     buttonText.textContent = "Generating...";
 
     try {
+        const response = await fetch("/api/query", {
+            method: "POST",
 
-        const response = await fetch(
-            `${API_URL}/api/query`,
-            {
-                method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
 
-                headers: {
-                    "Content-Type": "application/json"
-                },
+            body: JSON.stringify({
+                question: question
+            })
+        });
 
-                body: JSON.stringify({
-                    question: question
-                })
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-
-            const message =
-                typeof data.detail === "string"
-                    ? data.detail
-                    : JSON.stringify(data.detail || data);
-
-            throw new Error(message || "Query failed");
-        }
-
-        // DISPLAY RESULTS
+        const data = await handleResponse(response);
 
         displayResults(data);
 
-        // UPDATE QUERY COUNT
-
         totalQueries++;
 
-        document.getElementById("total-queries")
-            .textContent = totalQueries;
-
-        // ADD TO HISTORY
+        document.getElementById("total-queries").textContent = totalQueries;
 
         addHistory(question);
 
     } catch (error) {
+        console.error("Query error:", error);
 
-        showError(error.message || "Something went wrong.");
+        showError(
+            error.message === "Failed to fetch"
+                ? "Cannot connect to the server. Please check your internet connection or try again."
+                : error.message
+        );
 
     } finally {
-
         loading.classList.add("hidden");
 
         askButton.disabled = false;
 
         buttonText.textContent = "✦ Generate SQL";
-
     }
 }
 
-
+// ==========================================
 // DISPLAY RESULTS
+// ==========================================
 
 function displayResults(data) {
-
     latestSQL = data.sql_query || "";
 
-    // SQL QUERY
+    document.getElementById("sql-output").textContent = latestSQL;
 
-    document.getElementById("sql-output")
-        .textContent = latestSQL;
+    document.getElementById("explanation-output").textContent =
+        data.explanation || "No explanation provided.";
 
-    // EXPLANATION
+    document.getElementById("row-count").textContent =
+        data.row_count ?? 0;
 
-    document.getElementById("explanation-output")
-        .textContent = data.explanation || "No explanation provided.";
-
-    // ROW COUNT
-
-    document.getElementById("row-count")
-        .textContent = data.row_count ?? 0;
-
-    // EXECUTION TIME
-
-    document.getElementById("execution-time")
-        .textContent = `${data.execution_time ?? 0} sec`;
-
-    // TABLE RESULTS
+    document.getElementById("execution-time").textContent =
+        `${data.execution_time ?? 0} sec`;
 
     displayTable(data.results || []);
 
-    // SHOW RESULT SECTION
-
     resultsSection.classList.remove("hidden");
-
-    // SCROLL TO RESULTS
 
     resultsSection.scrollIntoView({
         behavior: "smooth",
         block: "start"
     });
-
 }
 
-
+// ==========================================
 // DISPLAY DATABASE TABLE
+// ==========================================
 
 function displayTable(results) {
-
     const table = document.getElementById("results-table");
 
     const thead = table.querySelector("thead");
@@ -203,7 +213,6 @@ function displayTable(results) {
     tbody.replaceChildren();
 
     if (!Array.isArray(results) || results.length === 0) {
-
         const row = document.createElement("tr");
         const cell = document.createElement("td");
 
@@ -215,37 +224,29 @@ function displayTable(results) {
         return;
     }
 
-    // GET COLUMN NAMES
-
     const columns = Object.keys(results[0]);
 
-    // CREATE TABLE HEADER
+    // CREATE HEADER
 
     const headerRow = document.createElement("tr");
 
     columns.forEach(column => {
-
         const th = document.createElement("th");
 
         th.textContent = column;
 
         headerRow.appendChild(th);
-
     });
 
     thead.appendChild(headerRow);
 
-
-    // CREATE TABLE BODY
+    // CREATE ROWS
 
     results.forEach(record => {
-
         const row = document.createElement("tr");
 
         columns.forEach(column => {
-
             const td = document.createElement("td");
-
             const value = record[column];
 
             if (value === null || value === undefined) {
@@ -257,49 +258,44 @@ function displayTable(results) {
             }
 
             row.appendChild(td);
-
         });
 
         tbody.appendChild(row);
-
     });
-
 }
 
-
+// ==========================================
 // COPY SQL
+// ==========================================
 
 async function copySQL() {
-
     if (!latestSQL) {
         return;
     }
 
     try {
-
         await navigator.clipboard.writeText(latestSQL);
 
         const button = document.querySelector(".copy-btn");
 
-        button.textContent = "Copied!";
+        if (button) {
+            button.textContent = "Copied!";
 
-        setTimeout(() => {
-            button.textContent = "Copy SQL";
-        }, 1500);
+            setTimeout(() => {
+                button.textContent = "Copy SQL";
+            }, 1500);
+        }
 
     } catch (error) {
-
         showError("Could not copy SQL. Please copy it manually.");
-
     }
-
 }
 
-
+// ==========================================
 // ADD QUERY HISTORY
+// ==========================================
 
 function addHistory(question) {
-
     const historyList = document.getElementById("history-list");
 
     const emptyMessage = historyList.querySelector(".empty-history");
@@ -313,60 +309,51 @@ function addHistory(question) {
     item.className = "history-item";
 
     const questionText = document.createElement("span");
-
     questionText.textContent = question;
 
     const timeText = document.createElement("span");
-
     timeText.textContent = new Date().toLocaleTimeString();
 
     item.append(questionText, timeText);
 
     historyList.prepend(item);
-
 }
 
-
+// ==========================================
 // LOAD DATABASE SCHEMA
+// ==========================================
 
 async function loadSchema() {
-
     const output = document.getElementById("schema-output");
 
     output.textContent = "Loading database schema...";
 
     try {
+        const response = await fetch("/api/schema");
 
-        const response = await fetch(`${API_URL}/api/schema`);
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "Could not load schema");
-        }
+        const data = await handleResponse(response);
 
         output.textContent = data.schema || "No schema found.";
 
     } catch (error) {
+        console.error("Schema loading error:", error);
 
         output.textContent = error.message;
-
     }
-
 }
 
-
+// ==========================================
 // KEYBOARD SHORTCUT
+// ==========================================
 
 questionInput.addEventListener("keydown", function(event) {
-
     if (event.ctrlKey && event.key === "Enter") {
         askAI();
     }
-
 });
 
-
+// ==========================================
 // INITIALIZE APPLICATION
+// ==========================================
 
 checkConnection();
