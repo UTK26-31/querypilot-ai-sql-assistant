@@ -99,6 +99,9 @@ http://127.0.0.1:8000/docs
 - SQL queries are validated before execution.
 - API credentials are stored in environment variables.
 
+## Demo
+link :- https://querypilot-ai-sql-assistant.onrender.com/ui
+
 ## Future Improvements
 
 - User authentication
